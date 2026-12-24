@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 tickets.json
 *.log
+.vercel/
+.env*
+!.env.example

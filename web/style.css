@@ -1,0 +1,41 @@
+:root { color-scheme: light dark; --bg: #f7f8f6; --card: #ffffff; --ink: #17211d; --soft: #57645e; --line: #d9dfdb; --main: #1f5c4a; --on-main: #ffffff; --staff: #8a4b00; --stop: #a12a2a; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111715; --card: #1a2320; --ink: #e9efec; --soft: #a3b0aa; --line: #2f3b37; --main: #7fcdb3; --on-main: #0e1a16; --staff: #f0b267; --stop: #f29a9a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.55 "Segoe UI", system-ui, sans-serif; }
+header, main, footer { max-width: 62rem; margin: 0 auto; padding: 1rem 1.25rem; }
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { font: 600 1.35rem Georgia, serif; margin: 0; }
+a { color: var(--main); }
+main { display: grid; gap: 2rem; }
+@media (min-width: 48rem) { main { grid-template-columns: 20rem 1fr; } .talk { position: sticky; top: 1rem; align-self: start; } }
+.talk { text-align: center; }
+#mic { width: 7.5rem; height: 7.5rem; margin-top: 1rem; border: 0; border-radius: 50%; background: var(--main); color: var(--on-main); cursor: pointer; }
+#mic svg { width: 2.75rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#mic[data-state="listening"] { animation: pulse 1.4s ease-out infinite; }
+#mic[data-state="speaking"] { outline: 3px solid var(--main); outline-offset: 5px; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 var(--main); } to { box-shadow: 0 0 0 1.4rem transparent; } }
+@media (prefers-reduced-motion: reduce) { #mic { animation: none !important; } }
+#state { min-height: 1.6rem; color: var(--soft); }
+form { display: flex; gap: .5rem; }
+input:not([type]) , #text { flex: 1; min-width: 0; padding: .6rem .75rem; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; }
+form button { padding: .6rem 1rem; font: inherit; color: var(--on-main); background: var(--main); border: 0; border-radius: .5rem; cursor: pointer; }
+#examples { display: grid; gap: .4rem; margin: 1rem 0; }
+#examples button { padding: .5rem .75rem; font: inherit; font-size: .925rem; text-align: left; color: inherit; background: none; border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; }
+#examples button:hover { border-color: var(--main); }
+.options { display: flex; justify-content: space-between; font-size: .9rem; color: var(--soft); }
+.options button { font: inherit; color: var(--main); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+#log:empty::before { content: "Your conversation will appear here."; color: var(--soft); }
+article { padding: 1rem 1.15rem; margin-bottom: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; }
+article p { margin: 0; overflow-wrap: anywhere; }
+.question { color: var(--soft); margin-bottom: .4rem !important; }
+.reply { font-size: 1.1rem; }
+.note { margin-top: .6rem !important; font-size: .875rem; color: var(--main); }
+.staff .note { color: var(--staff); } .blocked .note { color: var(--stop); } .unknown .note { color: var(--soft); }
+details { margin-top: .6rem; font-size: .875rem; }
+summary { cursor: pointer; color: var(--soft); }
+pre { margin: .4rem 0 0; padding: .6rem; overflow-x: auto; background: var(--bg); border-radius: .4rem; }
+footer { color: var(--soft); font-size: .875rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
