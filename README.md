@@ -66,7 +66,7 @@ Copy-Item .env.example .env
 
 For Gemini, create a key in [Google AI Studio](https://aistudio.google.com) and write it in `.env` as `GEMINI_API_KEY`. Photo analysis also needs it.
 
-**2. Set up n8n.** Run `npx n8n` in a second terminal and open http://localhost:5678. The first install can take 25 minutes or more.
+**2. Set up n8n.** Run `npx n8n@latest` in a second terminal and open http://localhost:5678. The first install can take 25 minutes or more.
 
 1. Create a workflow and import `n8n/luna_cafe_workflow.json`.
 2. Open **Gemini model** and add a credential with your key.
@@ -77,6 +77,12 @@ For Gemini, create a key in [Google AI Studio](https://aistudio.google.com) and 
 
 ```powershell
 .venv\Scripts\python -m streamlit run app.py
+```
+
+Next time, double-click `start.bat`: it starts n8n and the app. To test every part and see how to fix what fails, run:
+
+```powershell
+.venv\Scripts\python check.py
 ```
 
 ## What to try
@@ -97,6 +103,7 @@ The **Performance** tab shows the time of each stage, and **New conversation** c
 
 | Path | Content |
 |---|---|
+| `start.bat`, `check.py` | One-click start, and a test of every part |
 | `app.py`, `src/` | Streamlit interface, speech, document search, safety rules |
 | `n8n/` | Workflow export, tool code and the script that builds the workflow |
 | `data/` | Menu, policies, FAQ and allergy guide |
@@ -108,7 +115,7 @@ After changing the menu or the tools, run `python n8n/build_workflow.py` and `py
 ## Limitations
 
 - **Speed:** on a laptop without a GPU, the local model takes about 20 to 70 seconds when it uses a tool. Replies are not streamed.
-- **Testing:** the full version was tested with Ollama. Gemini chat and photo analysis are included but have not been tested yet.
+- **Testing:** conversations were tested with Ollama, and photo analysis with Gemini (one photo took 44 seconds). Gemini conversations through n8n have not been tested yet.
 - **Privacy:** Whisper runs locally and recordings are not saved. Gemini sends text to Google, edge-tts sends replies to Microsoft, and the web preview's microphone may use the browser maker's speech service.
 - **Safety:** the input rules match English patterns, so a new wording can pass them. No tool can approve a refund.
 - **Security:** the n8n webhook has no password by default. Turn on Header Auth (`X-Luna-Token`) and set `N8N_WEBHOOK_TOKEN` before putting it online.
