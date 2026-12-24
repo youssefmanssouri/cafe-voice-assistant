@@ -1,0 +1,21 @@
+{
+  "currency": "EUR",
+  "items": [
+    {"name": "Espresso", "category": "coffee", "price": 2.50, "allergens": [], "stock": 100},
+    {"name": "Cappuccino", "category": "coffee", "price": 3.80, "allergens": ["milk"], "stock": 100},
+    {"name": "Oat Latte", "category": "coffee", "price": 4.40, "allergens": ["gluten"], "stock": 40},
+    {"name": "Iced Tea", "category": "cold drinks", "price": 3.20, "allergens": [], "stock": 30},
+    {"name": "Orange Juice", "category": "cold drinks", "price": 4.00, "allergens": [], "stock": 20},
+    {"name": "Butter Croissant", "category": "bakery", "price": 2.60, "allergens": ["gluten", "milk", "egg"], "stock": 18},
+    {"name": "Almond Cake", "category": "bakery", "price": 4.90, "allergens": ["nuts", "egg"], "stock": 6},
+    {"name": "Chocolate Brownie", "category": "bakery", "price": 3.90, "allergens": ["gluten", "milk", "egg", "nuts"], "stock": 0},
+    {"name": "Vegan Banana Bread", "category": "bakery", "price": 3.70, "allergens": ["gluten"], "stock": 9},
+    {"name": "Hummus Wrap", "category": "lunch", "price": 7.90, "allergens": ["gluten", "sesame"], "stock": 12},
+    {"name": "Chicken Pesto Sandwich", "category": "lunch", "price": 8.50, "allergens": ["gluten", "milk", "nuts"], "stock": 10},
+    {"name": "Garden Salad", "category": "lunch", "price": 7.20, "allergens": [], "stock": 14}
+  ],
+  "discounts": [
+    {"min_subtotal": 100, "percent": 15},
+    {"min_subtotal": 50, "percent": 10}
+  ]
+}
