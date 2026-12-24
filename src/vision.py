@@ -25,12 +25,16 @@ def describe_photo(image: bytes, mime_type: str, question: str = "") -> str:
     body = {"contents": [{"parts": [
         {"text": f"{PROMPT}\nCustomer question: {question or 'What do you see?'}"},
         {"inline_data": {"mime_type": mime_type, "data": base64.b64encode(image).decode()}},
-    ]}]}
+    ]}],
+        # Describing a photo needs little reasoning, so this makes the answer faster.
+        "generationConfig": {"thinkingConfig": {"thinkingLevel": "low"}}}
     try:
         r = requests.post(
             f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-            headers={"x-goog-api-key": GEMINI_API_KEY}, json=body, timeout=60,
+            headers={"x-goog-api-key": GEMINI_API_KEY}, json=body, timeout=120,
         )
+    except requests.Timeout:
+        raise VisionError("Gemini is too slow right now. Please try again.")
     except requests.RequestException:
         raise VisionError("Gemini is not reachable. Check the internet connection.")
     if r.status_code == 429:

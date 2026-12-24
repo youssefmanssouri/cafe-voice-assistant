@@ -115,7 +115,7 @@ After changing the menu or the tools, run `python n8n/build_workflow.py` and `py
 ## Limitations
 
 - **Speed:** on a laptop without a GPU, the local model takes about 20 to 70 seconds when it uses a tool. Replies are not streamed.
-- **Testing:** conversations were tested with Ollama, and photo analysis with Gemini (one photo took 44 seconds). Gemini conversations through n8n have not been tested yet.
+- **Testing:** conversations were tested with Ollama, and photo analysis with Gemini (a photo took about 10 to 45 seconds). Gemini conversations through n8n have not been tested yet.
 - **Privacy:** Whisper runs locally and recordings are not saved. Gemini sends text to Google, edge-tts sends replies to Microsoft, and the web preview's microphone may use the browser maker's speech service.
 - **Safety:** the input rules match English patterns, so a new wording can pass them. No tool can approve a refund.
 - **Security:** the n8n webhook has no password by default. Turn on Header Auth (`X-Luna-Token`) and set `N8N_WEBHOOK_TOKEN` before putting it online.
