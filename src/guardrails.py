@@ -119,3 +119,18 @@ def check_allergens(question: str, tool_calls: list) -> Verdict:
         return Verdict("facts", "allergen answer read from the menu data", " ".join(dict.fromkeys(answers)))
     return Verdict("escalate", "allergen question without reliable data",
         "I can't confirm that reliably, and allergens are important. I'm passing you to a staff member.")
+
+
+def check_quote(tool_calls: list) -> Verdict:
+    """Read an order back from the price tool. In a test, the LLM said "two cappuccinos"
+    after pricing only one; now the customer hears the real quantities."""
+    for call in reversed(tool_calls):
+        if call["tool"] == "quote_order":
+            try:
+                answer = json.loads(call["output"]).get("quote_answer")
+            except (ValueError, TypeError, AttributeError):
+                answer = None
+            if answer:
+                return Verdict("facts", "order read back from the price tool", answer)
+            break
+    return Verdict()

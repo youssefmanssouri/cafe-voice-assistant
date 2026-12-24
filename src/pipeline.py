@@ -51,6 +51,8 @@ def answer(question: str, session_id: str, provider: str, voice: str, stt_second
         if verdict.action == "allow":
             verdict = guardrails.check_allergens(question, turn.tool_calls)
         if verdict.action == "allow":
+            verdict = guardrails.check_quote(turn.tool_calls)
+        if verdict.action == "allow":
             verdict = guardrails.check_grounding(question, bool(turn.sources), bool(turn.tool_calls))
     if verdict.action != "allow":
         turn.reply = verdict.reply

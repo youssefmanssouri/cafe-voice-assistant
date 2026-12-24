@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.guardrails import check_allergens, check_grounding, check_input, check_output
+from src.guardrails import check_allergens, check_grounding, check_input, check_output, check_quote
 from src.rag import load_chunks, split_text
 from src.tts import clean_for_speech
 
@@ -84,7 +84,7 @@ def test_order_total_and_discount():
 
 @needs_node
 def test_stock_and_allergens():
-    assert "left" in run_tool("quote_order", {"items": [{"name": "Chocolate Brownie", "quantity": 1}]})["error"]
+    assert "sold out" in run_tool("quote_order", {"items": [{"name": "Chocolate Brownie", "quantity": 1}]})["error"]
     safe = run_tool("find_products_without", {"allergens": ["nuts"]})["products"]
     assert len(safe) == 9 and "Almond Cake" not in safe and "Garden Salad" in safe
     both = run_tool("find_products_without", {"allergens": ["dairy", "gluten"]})["products"]
@@ -113,6 +113,13 @@ def test_allergen_answers_come_from_data():
     assert check_allergens("Does the almond cake contain nuts?", call("check_product", allergen_answer="Yes.")).reply == "Yes."
     for other in ("Do you have oat milk?", "How much is a cappuccino?", "How much is the almond cake?", "Is there parking?"):
         assert check_allergens(other, []).action == "allow", other
+
+
+def test_order_is_read_back_from_the_tool():
+    out = run_tool("quote_order", {"items": [{"name": "Cappuccino", "quantity": 2}, {"name": "Croissant", "quantity": 1}]})
+    verdict = check_quote(call("quote_order", **out))
+    assert verdict.reply == "That is 2 Cappuccino, 1 Butter Croissant. The total is 10.20 euros."
+    assert check_quote(call("quote_order", error="no items")).action == "allow"
 
 
 def test_webhook_has_an_id():

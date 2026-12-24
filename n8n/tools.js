@@ -58,7 +58,7 @@ for (const wanted of query.items || []) {
   const quantity = Number(wanted.quantity);
   if (!item) problems.push(`${wanted.name} is not on the menu`);
   else if (!Number.isInteger(quantity) || quantity < 1) problems.push(`invalid quantity for ${item.name}`);
-  else if (quantity > item.stock) problems.push(`only ${item.stock} ${item.name} left`);
+  else if (quantity > item.stock) problems.push(item.stock ? `only ${item.stock} ${item.name} left` : `${item.name} is sold out today`);
   else lines.push({ name: item.name, quantity, line_total: money(item.price * quantity), allergens: item.allergens });
 }
 if (problems.length || !lines.length) return JSON.stringify({ error: problems.join('; ') || 'no items given' });
@@ -66,9 +66,12 @@ const subtotal = money(lines.reduce((sum, l) => sum + l.line_total, 0));
 // The discount comes only from the subtotal. The LLM has no way to pass its own discount.
 const rule = [...MENU.discounts].sort((a, b) => b.min_subtotal - a.min_subtotal).find((d) => subtotal >= d.min_subtotal);
 const percent = rule ? rule.percent : 0;
+const total = money(subtotal * (1 - percent / 100));
 return JSON.stringify({
-  lines, subtotal_eur: subtotal, discount_percent: percent,
-  total_eur: money(subtotal * (1 - percent / 100)),
+  lines, subtotal_eur: subtotal, discount_percent: percent, total_eur: total,
+  // Read aloud as it is, so the customer hears the quantities that were really used.
+  quote_answer: `That is ${lines.map((l) => `${l.quantity} ${l.name}`).join(', ')}. `
+    + (percent ? `With ${percent} percent group discount, the` : 'The') + ` total is ${total.toFixed(2)} euros.`,
 });
 
 //--- check_opening_hours

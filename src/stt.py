@@ -7,7 +7,7 @@ from faster_whisper import WhisperModel
 from .config import WHISPER_MODEL
 
 # A hint with business words makes Whisper more likely to spell them correctly.
-HINT = "Luna Café order: cappuccino, oat latte, croissant, hummus wrap, gluten, allergy."
+HINT = "Two cappuccinos and a croissant, please. Luna Café: cappuccino, oat latte, croissant, hummus wrap, gluten, allergy."
 
 
 @lru_cache(maxsize=1)

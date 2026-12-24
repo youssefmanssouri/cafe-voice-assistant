@@ -67,7 +67,7 @@ def show_turn(turn: pipeline.Turn, newest: bool):
         elif turn.verdict == "block":
             st.error(f"Blocked by a rule: {turn.reason}")
         elif turn.verdict == "facts":
-            st.success("Allergen information read directly from the menu data")
+            st.success(f"Read from the café data: {turn.reason}")
         elif turn.verdict == "unknown":
             st.info(f"Answer replaced: {turn.reason}")
         st.write(turn.reply)
