@@ -2,6 +2,8 @@
 .stApp { background: radial-gradient(circle, #e3cc00 2.5px, transparent 3px) 0 0 / 20px 20px #ffe600; }
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stMainBlockContainer"] { padding-top: 2.5rem; max-width: 72rem; }
+/* Streamlit's message for developers, not for customers */
+[data-testid="stSkillsNudge"] { display: none; }
 
 /* Title */
 .luna-title { display: flex; align-items: center; gap: 1.5rem; }
