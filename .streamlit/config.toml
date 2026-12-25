@@ -2,5 +2,28 @@
 [server]
 address = "localhost"
 
+[client]
+toolbarMode = "minimal"
+
 [browser]
 gatherUsageStats = false
+
+# The same look as the web preview. The rest is in src/style.css.
+[theme]
+base = "light"
+primaryColor = "#d6006c"
+backgroundColor = "#ffe600"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#111014"
+borderColor = "#111014"
+baseRadius = "none"
+baseFontSize = 20
+font = "VT323:https://fonts.googleapis.com/css2?family=VT323&display=swap"
+headingFont = "Bungee:https://fonts.googleapis.com/css2?family=Bungee&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#111014"
+secondaryBackgroundColor = "#2b2b31"
+textColor = "#ffffff"
+primaryColor = "#ffe600"
+borderColor = "#ffe600"
