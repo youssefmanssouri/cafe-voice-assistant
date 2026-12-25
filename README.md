@@ -4,9 +4,9 @@ Talk to Luna and she talks back. She answers questions about a café, prices and
 
 **[Try the web preview](https://cafe-voice-assistant-weld.vercel.app)** · [How it works](#how-it-works) · [Run the full version](#run-the-full-version) · [Test it](#what-to-try)
 
-![Luna pricing an order, answering an allergen question and blocking a refund request](docs/demo.gif)
+![The web preview: Luna prices an order, remembers it, answers an allergen question and blocks a refund trick](docs/demo.gif)
 
-*The full app running on a laptop with n8n and a local model. Waiting time is shortened.*
+*The web preview, which runs without a language model. The full version runs on your computer with n8n and Gemini or Ollama.*
 
 ## The problem
 

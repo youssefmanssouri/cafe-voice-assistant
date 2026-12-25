@@ -115,5 +115,9 @@ for (const item of MENU.items) {
 }
 // The first section has the same buttons, so the dock appears only below it.
 new IntersectionObserver(([e]) => { $('dock').hidden = e.intersectionRatio > 0.25; }, { threshold: [0, 0.25, 0.3] }).observe($('talk'));
+// The count appears only when GitHub answers and there is at least one star.
+fetch('https://api.github.com/repos/youssefmanssouri/cafe-voice-assistant').then((r) => r.json()).then(({ stargazers_count: n }) => {
+  if (n > 0) for (const b of document.querySelectorAll('.stars')) { b.textContent = n; b.hidden = false; }
+}).catch(() => {});
 updateHud();
 idle();

@@ -52,7 +52,7 @@ h1 span { white-space: nowrap; }
 #examples { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: 1.9rem; }
 #examples button { padding: .45rem .8rem; border: 0; background: var(--ink); color: #fff; box-shadow: 5px 5px 0 var(--pink); text-align: left; }
 #examples button:hover { background: var(--paper); color: var(--ink); }
-#examples button:active, .item:active, .button:active, .dock > *:active { transform: translate(4px, 4px); box-shadow: none; }
+#examples button:active, .item:active, .star:active, .dock > *:active { transform: translate(4px, 4px); box-shadow: none; }
 
 /* Conversation */
 .counter { background: repeating-linear-gradient(45deg, var(--cyan) 0 28px, var(--cyan-dark) 28px 56px); }
@@ -95,9 +95,16 @@ pre { max-width: 100%; margin: .4rem 0 0; padding: .7rem; overflow-x: auto; back
 .versions h3 { color: var(--mint); font: 400 1.4rem/1.3 var(--loud); }
 .versions p { font-size: 1.6rem; max-width: 34ch; }
 .versions .big { margin-top: .5rem; color: var(--yellow); font: 1.3rem/1.6 var(--pixel); }
-.button { display: table; padding: .8rem 1.3rem; background: var(--yellow); color: var(--ink); box-shadow: 8px 8px 0 var(--pink); font: 400 1.15rem/1.2 var(--loud); text-decoration: none; text-transform: uppercase; }
-.button:hover { background: var(--paper); }
-.truth .button { margin-inline: auto; }
+/* GitHub star */
+.star { display: inline-flex; align-items: center; gap: .6rem; margin-top: 1.3rem; padding: .65rem 1rem; background: var(--ink); color: var(--yellow); box-shadow: 6px 6px 0 var(--pink); font: 400 1.05rem/1.2 var(--loud); text-decoration: none; text-transform: uppercase; }
+.star svg { width: 1.5rem; fill: currentColor; }
+.star:hover { background: var(--paper); color: var(--ink); }
+.star:hover svg { fill: var(--pink); }
+.star b { padding: .1rem .5rem; background: var(--yellow); color: var(--ink); font-weight: 400; }
+.truth .star { display: flex; width: fit-content; margin-inline: auto; background: var(--yellow); color: var(--ink); }
+.truth .star:hover { background: var(--paper); }
+.truth .star b { background: var(--ink); color: var(--yellow); }
+.truth .scrawl { text-align: center; }
 footer { padding: 2rem clamp(1.1rem, 5vw, 4rem) 6.5rem; color: #c4c4cc; font-size: 1.3rem; }
 footer p { max-width: 68rem; margin: 0 auto .5rem; }
 
