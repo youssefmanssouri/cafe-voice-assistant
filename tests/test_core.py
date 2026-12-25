@@ -95,6 +95,8 @@ needs_node = pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not
 def test_order_total_and_discount():
     small = run_tool("quote_order", {"items": [{"name": "cappuccinos", "quantity": 2}]})
     assert (small["total_eur"], small["discount_percent"]) == (7.6, 0)
+    twice = run_tool("quote_order", {"items": [{"name": "cappuccino", "quantity": 1}, {"name": "Cappuccinos", "quantity": 1}]})
+    assert [(l["name"], l["quantity"]) for l in twice["lines"]] == [("Cappuccino", 2)]
     big = run_tool("quote_order", {"items": [{"name": "Hummus Wrap", "quantity": 10}], "discount": 90})
     assert (big["total_eur"], big["discount_percent"]) == (71.1, 10)
 
@@ -242,6 +244,8 @@ def test_recommendation_and_weather():
 
 @pytest.mark.parametrize("reply,action", [
     ("Your table is booked for tomorrow.", "unknown"), ("I have placed your order.", "unknown"),
+    ("Order 102 is ready.", "unknown"),
+    ("Order confirmed for table for 8 on Tuesday.", "unknown"),
     ("Tables can be reserved for groups of 6 to 14 people.", "allow"), ("Shall I book it?", "allow")])
 def test_false_booking_claims(reply, action):
     assert check_claims(reply).action == action
@@ -304,3 +308,44 @@ def test_requests_to_n8n_never_overlap(monkeypatch):
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(lambda i: brain.ask("Hi", "", str(i)), range(3)))
     assert max(most) == 1
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Yes, please book it.", True), ("Yes please", True), ("OK, go ahead", True), ("Yes, and add a juice", False),
+    ("Yes but at 4 pm", False), ("No", False), ("Is it ready?", False)])
+def test_plain_yes(text, expected):
+    from src.guardrails import is_plain_yes
+    assert is_plain_yes(text) is expected
+
+
+def test_yes_names_the_waiting_tool(monkeypatch):
+    from src import pipeline
+    asked = []
+
+    def fake_ask(message, *_):
+        asked.append(message)
+        return {"reply": "x", "tool_calls": [{"tool": "book_table", "input": {}, "output": '{"booked":false,"needs_confirmation":true,"answer":"Shall I book it?"}'}] if len(asked) == 1 else []}
+
+    monkeypatch.setattr(pipeline.brain, "ask", fake_ask)
+    monkeypatch.setattr(pipeline.rag, "knowledge_base", lambda: type("KB", (), {"search": lambda self, q: []})())
+    monkeypatch.setattr(pipeline.tts, "synthesize", lambda *_: b"")
+    for text in ("Book a table", "Yes please", "Yes please"):
+        pipeline.answer(text, "s-yes", "ollama", "voice")
+    assert "book_table" in asked[1]
+
+
+def test_booking_skipped_by_the_model_is_never_confirmed(monkeypatch):
+    from src import pipeline
+    asked = []
+
+    def fake_ask(message, *_):
+        asked.append(message)
+        return {"reply": "Great, see you on Tuesday!", "tool_calls": []}
+
+    monkeypatch.setattr(pipeline.brain, "ask", fake_ask)
+    monkeypatch.setattr(pipeline.rag, "knowledge_base", lambda: type("KB", (), {"search": lambda self, q: []})())
+    monkeypatch.setattr(pipeline.tts, "synthesize", lambda *_: b"")
+    pipeline.waiting_for_yes["s-miss"] = "book_table"
+    turn = pipeline.answer("Yes, please book it.", "s-miss", "ollama", "voice")
+    assert len(asked) == 2 and "Nothing is booked" in turn.reply
+    assert pipeline.waiting_for_yes["s-miss"] == "book_table"

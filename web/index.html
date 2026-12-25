@@ -3,39 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Luna Café voice assistant</title>
+<title>Luna Café | the voice assistant that never spills</title>
 <meta name="description" content="Talk to Luna, the voice assistant of a fictional café. Web preview of a Whisper, n8n and RAG project.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%231f5c4a'/><path d='M21 21A9 9 0 1 1 15 7a7 7 0 0 0 6 14z' fill='white'/></svg>">
+<meta name="theme-color" content="#ffe600">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%23ffe600' d='M0 0h8v8H0z'/><path fill='%23111014' d='M1 2h5v4H1zM6 3h1v2H6z'/><path fill='%23fff' d='M2 3h1v1H2zM4 3h1v1H4z'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Shade&family=Permanent+Marker&family=Press+Start+2P&family=VT323&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>Luna Café</h1>
-  <a href="https://github.com/youssefmanssouri/cafe-voice-assistant">Source code</a>
-</header>
+<a class="sr skip" href="#talk">Skip to the assistant</a>
+<p class="hud" aria-live="off"><span>CAFE <b id="hud-open">...</b></span> <span>ASKED <b id="hud-asked">0</b></span> <span>ORDER <b id="hud-order">€0.00</b></span></p>
+
 <main>
-  <section class="talk" aria-label="Talk to Luna">
-    <button id="mic" type="button" aria-describedby="state">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-      <span class="sr">Talk to Luna</span>
-    </button>
-    <p id="state" role="status">Tap and ask a question</p>
+  <section class="hero" id="talk" aria-label="Talk to Luna">
+    <p class="presents">A tiny voice AI project presents</p>
+    <h1>LUNA <span>CAFÉ</span></h1>
+    <div class="stage">
+      <div class="cup-wrap"><svg id="cup" role="img" aria-label="Luna, a pixel art coffee cup" shape-rendering="crispEdges"></svg></div>
+      <button id="mic" type="button" aria-describedby="state">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11"/><path d="M5 11v3h3v3h8v-3h3v-3M12 17v4M8 21h8"/></svg>
+        <strong>TALK</strong><span class="sr">to Luna</span>
+      </button>
+      <div class="pitch">
+        <h2 class="label">Say it. She answers.</h2>
+        <p>Prices, nut-free cakes, parking, your order. One pixel cup, twelve products and zero patience for people who try to refund themselves.</p>
+      </div>
+    </div>
+    <p id="state" role="status">Tap TALK and ask a question</p>
     <form id="form">
       <label class="sr" for="text">Type a question</label>
-      <input id="text" autocomplete="off" maxlength="300" placeholder="Or type your question">
+      <input id="text" type="text" autocomplete="off" maxlength="300" placeholder="Or type it here">
       <button type="submit">Send</button>
     </form>
     <div id="examples" aria-label="Example questions"></div>
-    <div class="options">
-      <label><input type="checkbox" id="voice" checked> Read answers aloud</label>
-      <button type="button" id="reset">New conversation</button>
+  </section>
+
+  <section class="counter" id="counter" aria-label="Conversation">
+    <h2 class="label">The counter</h2>
+    <div class="panel">
+      <div class="panel-bar"><strong>luna <small id="chat-state" aria-hidden="true"></small></strong>
+        <span><label><input type="checkbox" id="voice" checked> Read aloud</label>
+        <button type="button" id="reset">New conversation</button></span></div>
+      <div id="log" aria-live="polite"></div>
     </div>
   </section>
-  <section id="log" aria-label="Conversation" aria-live="polite"></section>
+
+  <section class="board" id="menu" aria-label="Menu">
+    <h2 class="label">Today's menu</h2>
+    <p class="scrawl">Tap a product and Luna reads the price. Shared kitchen: traces of allergens are possible.</p>
+    <div id="items"></div>
+  </section>
+
+  <section class="truth" id="truth" aria-label="About this preview">
+    <h2 class="label">What you are playing with</h2>
+    <div class="versions">
+      <div><h3>This page</h3><p>No language model. It follows the café's real rules, menu and documents, so it understands simpler sentences.</p><p class="big">6 tools</p></div>
+      <div><h3>The full version</h3><p>Runs on a computer: Whisper listens, n8n thinks with Gemini or Ollama, and it can place orders and book tables.</p><p class="big">11 tools</p></div>
+    </div>
+    <a class="button" href="https://github.com/youssefmanssouri/cafe-voice-assistant">Get the source code</a>
+  </section>
 </main>
+
 <footer>
-  <p><strong>This is a web preview without a language model.</strong> It uses the café's real rules, tools and documents, so it understands simpler sentences than the full version, which runs Whisper, n8n and Gemini or Ollama. When you use the microphone, your browser may send the audio to its speech service. Luna Café is fictional.</p>
+  <p>Luna Café is fictional, and so is its menu. When you use the microphone, your browser may send the audio to its speech service. The page loads its fonts from Google Fonts.</p>
+  <p>Real allergy? Always ask a real person.</p>
 </footer>
+
+<nav class="dock" id="dock" hidden aria-label="Quick actions">
+  <button type="button" id="dock-mic" aria-label="Talk to Luna">TALK</button>
+  <a href="#talk" aria-label="Back to the top">▲</a>
+  <a href="#counter" aria-label="Go to the conversation">CHAT</a>
+  <a href="#menu" aria-label="Go to the menu">MENU</a>
+</nav>
 <script src="data.js"></script>
 <script src="luna.js"></script>
 <script src="page.js"></script>

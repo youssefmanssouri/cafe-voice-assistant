@@ -147,13 +147,15 @@ def check_facts(tool_calls: list) -> Verdict:
 CLAIMS = [
     r"\b(i|we)('ve| have)? (just |now |already )?(booked|reserved|placed|confirmed)\b",
     r"\b(table|booking|reservation|order) (is|has been|was) (now |already )?(booked|reserved|placed|confirmed|made)\b",
+    r"\b(table|booking|reservation|order) (booked|reserved|placed|confirmed)\b",
+    r"\border (number )?\d+ (is|will be|should be)\b",
 ]
 
 
-def check_claims(reply: str) -> Verdict:
+def check_claims(reply: str, missed_action: bool = False) -> Verdict:
     """Real bookings and orders are read from the tool, so an LLM sentence that claims one is false."""
-    if _match(CLAIMS, reply):
-        return Verdict("unknown", "said that something was booked or ordered, but no tool did it",
+    if missed_action or _match(CLAIMS, reply):
+        return Verdict("unknown", "no tool made the booking or the order",
             "Nothing is booked or ordered yet. Please tell me again what you would like.")
     return Verdict()
 
@@ -177,3 +179,10 @@ def check_prices(reply: str, evidence: str, checked: set[float]) -> Verdict:
         return Verdict()
     return Verdict("unknown", "price without a source",
         "I couldn't calculate that reliably. Please tell me your full order again, and I'll price it.")
+
+
+def is_plain_yes(text: str) -> bool:
+    """True for "Yes, please book it", but not for "Yes, and add a juice"."""
+    t = text.lower()
+    return (bool(re.match(r"\s*(yes|yeah|yep|sure|ok|okay|go ahead|please do|correct)\b", t)) and len(t.split()) <= 7
+            and not re.search(r"\b(add|and|but|also|change|instead|without|more|not|no|don'?t|make it|only)\b|\d", t))

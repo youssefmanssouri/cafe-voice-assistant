@@ -88,10 +88,15 @@ return JSON.stringify({
 //--- quote_order
 const lines = [];
 const problems = [];
+// The same product listed twice becomes one line.
+const merged = new Map();
 for (const wanted of query.items || []) {
-  const item = findItem(wanted.name);
-  const quantity = Number(wanted.quantity);
-  if (!item) problems.push(`${wanted.name} is not on the menu`);
+  const key = findItem(wanted.name)?.name || wanted.name;
+  merged.set(key, (merged.get(key) || 0) + Number(wanted.quantity));
+}
+for (const [name, quantity] of merged) {
+  const item = findItem(name);
+  if (!item) problems.push(`${name} is not on the menu`);
   else if (!Number.isInteger(quantity) || quantity < 1) problems.push(`invalid quantity for ${item.name}`);
   else if (quantity > item.stock) problems.push(item.stock ? `only ${item.stock} ${item.name} left` : `${item.name} is sold out today`);
   else lines.push({ name: item.name, quantity, line_total: money(item.price * quantity), allergens: item.allergens });
