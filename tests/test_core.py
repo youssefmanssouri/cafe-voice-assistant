@@ -349,3 +349,7 @@ def test_booking_skipped_by_the_model_is_never_confirmed(monkeypatch):
     turn = pipeline.answer("Yes, please book it.", "s-miss", "ollama", "voice")
     assert len(asked) == 2 and "Nothing is booked" in turn.reply
     assert pipeline.waiting_for_yes["s-miss"] == "book_table"
+    # The wrong tool is not a booking either.
+    wrong = call("quote_order", quote_answer="That is 2 Cappuccino.")
+    monkeypatch.setattr(pipeline.brain, "ask", lambda *_: {"reply": "ok", "tool_calls": wrong})
+    assert "Nothing is booked" in pipeline.answer("Yes please", "s-miss", "ollama", "voice").reply

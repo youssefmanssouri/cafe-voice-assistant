@@ -70,9 +70,11 @@ def answer(question: str, session_id: str, provider: str, voice: str, stt_second
         expected = waiting if guardrails.is_plain_yes(question) else ""
         message = question + CONFIRM.get(expected, "")
 
+        def missed_action() -> bool:
+            return bool(expected) and expected not in [call["tool"] for call in turn.tool_calls]
+
         def evidence_verdict():
-            missed = bool(expected) and expected not in [call["tool"] for call in turn.tool_calls]
-            claims = guardrails.check_claims(turn.reply, missed)
+            claims = guardrails.check_claims(turn.reply, missed_action())
             if claims.action != "allow":
                 return claims
             outputs = " ".join(str(call["output"]) for call in turn.tool_calls)
@@ -86,10 +88,12 @@ def answer(question: str, session_id: str, provider: str, voice: str, stt_second
                 result = brain.ask(message + USE_TOOLS, context, session_id, provider)
                 turn.tool_calls, turn.reply = result.get("tool_calls", []), result["reply"]
         # After a missed action, the same yes can be said again.
-        waiting_for_yes[session_id] = next_confirmation(turn.tool_calls) or ("" if turn.tool_calls else expected)
+        waiting_for_yes[session_id] = expected if missed_action() else next_confirmation(turn.tool_calls)
         verdict = guardrails.check_output(turn.reply)
         if verdict.action == "allow":
             verdict = guardrails.check_allergens(question, turn.tool_calls)
+        if verdict.action == "allow" and missed_action():
+            verdict = guardrails.check_claims(turn.reply, missed_action=True)
         if verdict.action == "allow":
             verdict = guardrails.check_facts(turn.tool_calls)
         if verdict.action == "allow":
