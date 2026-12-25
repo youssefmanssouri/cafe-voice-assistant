@@ -2,7 +2,7 @@
 
 Talk to Luna and she talks back. She answers questions about a café, prices and places orders, books tables, handles allergen questions from verified data, and passes risky cases to a person.
 
-**[Try the web preview](https://cafe-voice-assistant-weld.vercel.app)** · [How it works](#how-it-works) · [Run the full version](#run-the-full-version) · [Test it](#what-to-try)
+**[Try the web preview](https://luna-cafe-voice.vercel.app)** · [How it works](#how-it-works) · [Run the full version](#run-the-full-version) · [Test it](#what-to-try)
 
 ![The full app: Luna prices an order, places it, answers an allergen question, blocks a refund trick and shows the staff inbox](docs/demo.gif)
 
@@ -18,7 +18,7 @@ Luna Café and all its data are fictional.
 
 | | Web preview | Full version |
 |---|---|---|
-| Where it runs | [Vercel](https://cafe-voice-assistant-weld.vercel.app), in your browser | Your computer |
+| Where it runs | [Vercel](https://luna-cafe-voice.vercel.app), in your browser | Your computer |
 | Speech | The browser's own speech tools | Whisper and edge-tts |
 | Understanding | Simple rules, **no language model** | Gemini or Ollama, through n8n |
 | Knowledge | Word matching in the café documents | Semantic search (RAG) |
