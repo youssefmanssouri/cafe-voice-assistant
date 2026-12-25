@@ -1,7 +1,15 @@
 """Client for the n8n webhook, where the LLM, its memory and its tools live."""
+import threading
+import time
+
 import requests
 
 from .config import N8N_WEBHOOK_TOKEN, N8N_WEBHOOK_URL
+
+
+# n8n loads its stored orders and bookings when a run starts and saves them when it ends.
+# Two runs at the same time would overwrite each other, so customers are served one by one.
+one_at_a_time = threading.Lock()
 
 
 class BrainError(Exception):
@@ -11,6 +19,11 @@ class BrainError(Exception):
 def ask(message: str, context: str, session_id: str, provider: str = "gemini") -> dict:
     """Return {"reply": str, "tool_calls": [{"tool", "input", "output"}]}."""
     data = _post(message, context, session_id, provider)
+    if data.get("error"):
+        if "429" in data["error"]:
+            raise BrainError("Gemini's free limit is reached (15 requests a minute). "
+                             "Wait one minute, or choose Ollama in the sidebar.")
+        raise BrainError("The language model failed. Open the Executions tab in n8n to see why.")
     if not data.get("reply") and not data.get("tool_calls"):
         # Small models sometimes return nothing. No tool ran, so asking again is safe.
         data = _post(message, context, session_id, provider)
@@ -19,7 +32,15 @@ def ask(message: str, context: str, session_id: str, provider: str = "gemini") -
     return data
 
 
-def _post(message: str, context: str, session_id: str, provider: str) -> dict:
+def _post(*request) -> dict:
+    with one_at_a_time:
+        try:
+            return _send(*request)
+        finally:
+            time.sleep(0.3)  # n8n saves just after it answers
+
+
+def _send(message: str, context: str, session_id: str, provider: str) -> dict:
     try:
         r = requests.post(
             N8N_WEBHOOK_URL,

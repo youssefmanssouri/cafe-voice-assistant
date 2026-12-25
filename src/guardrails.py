@@ -121,18 +121,40 @@ def check_allergens(question: str, tool_calls: list) -> Verdict:
         "I can't confirm that reliably, and allergens are important. I'm passing you to a staff member.")
 
 
-def check_quote(tool_calls: list) -> Verdict:
-    """Read an order back from the price tool. In a test, the LLM said "two cappuccinos"
+SPOKEN_TOOLS = {  # their answers are read aloud as they are
+    "quote_order": "order read back from the price tool", "place_order": "answer from the order tool",
+    "order_status": "answer from the order tool", "book_table": "answer from the booking tool",
+    "recommend_product": "suggestion from the menu data", "check_weather": "answer from the weather service",
+}
+
+
+def check_facts(tool_calls: list) -> Verdict:
+    """Read the last tool answer aloud. In a test, the LLM said "two cappuccinos"
     after pricing only one; now the customer hears the real quantities."""
     for call in reversed(tool_calls):
-        if call["tool"] == "quote_order":
+        if call["tool"] in SPOKEN_TOOLS:
             try:
-                answer = json.loads(call["output"]).get("quote_answer")
+                data = json.loads(call["output"])
+                answer = data.get("answer") or data.get("quote_answer")
             except (ValueError, TypeError, AttributeError):
                 answer = None
             if answer:
-                return Verdict("facts", "order read back from the price tool", answer)
+                return Verdict("facts", SPOKEN_TOOLS[call["tool"]], answer)
             break
+    return Verdict()
+
+
+CLAIMS = [
+    r"\b(i|we)('ve| have)? (just |now |already )?(booked|reserved|placed|confirmed)\b",
+    r"\b(table|booking|reservation|order) (is|has been|was) (now |already )?(booked|reserved|placed|confirmed|made)\b",
+]
+
+
+def check_claims(reply: str) -> Verdict:
+    """Real bookings and orders are read from the tool, so an LLM sentence that claims one is false."""
+    if _match(CLAIMS, reply):
+        return Verdict("unknown", "said that something was booked or ordered, but no tool did it",
+            "Nothing is booked or ordered yet. Please tell me again what you would like.")
     return Verdict()
 
 

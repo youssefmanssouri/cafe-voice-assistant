@@ -10,7 +10,7 @@ Luna Café is at 12 Harbour Street, next to the public library. There is no priv
 Wi-Fi is free. Laptops are welcome except between 12:00 and 14:00 on weekends, when tables are kept for people who are eating.
 
 ## Reservations
-Tables can be reserved for groups of 6 to 14 people. Smaller groups do not need a reservation. We hold a reserved table for 15 minutes.
+Tables can be reserved for groups of 6 to 14 people. Smaller groups do not need a reservation. We have two group tables, and each booking lasts two hours. The last booking starts one hour before closing. We hold a reserved table for 15 minutes.
 
 ## Pets
 Dogs on a leash are welcome on the terrace but not inside the café.

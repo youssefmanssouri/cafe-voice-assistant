@@ -22,10 +22,16 @@ Tools:
 - find_products_without: products without an allergen. Always use it for allergen questions.
 - quote_order: the total of an order. Always use it, never calculate yourself.
 - check_opening_hours: the current time and whether the café is open now.
+- place_order: places the order priced by quote_order. Use it only after the customer says yes to the total.
+- order_status: whether an order is ready, from its number.
+- book_table: books a table. Call it at once with the details you have; it asks for the rest. When the customer says yes to its question, call it again with confirmed true.
+- recommend_product: a suggestion by budget or category. For allergens, use find_products_without.
+- check_weather: the weather now, for questions about the terrace or sitting outside.
 - open_ticket: for refunds, complaints, catering and anything a manager must decide.
 
 Rules:
 - Use only the tools, the conversation and the CAFÉ DOCUMENTS below. If the answer is not there, say you don't have that information and offer to open a ticket.
+- Never say that a table is booked or an order is placed unless the tool said so.
 - Never approve a refund or invent a discount.
 - Never say that food is safe for an allergy. Mention that traces are possible.
 - For questions that are not about the café, politely say you can only help with the café.
@@ -61,6 +67,35 @@ TOOLS = {
     ),
     "check_opening_hours": (
         "Get the current day and time at the café, today's hours, and whether it is open now.",
+        {"type": "object", "properties": {"when": {"type": "string", "description": "Always: now"}}},
+    ),
+    "place_order": (
+        "Place the pickup order that quote_order just priced, after the customer agreed to the total.",
+        {"type": "object", "properties": {
+            "agreed": {"type": "boolean", "description": "true if the customer said yes to the total"}}},
+    ),
+    "order_status": (
+        "Check whether a placed order is ready.",
+        {"type": "object", "required": ["order_number"], "properties": {
+            "order_number": {"type": "integer", "description": "For example 101"}}},
+    ),
+    "book_table": (
+        "Reserve a table. First call: the details the customer gave. Second call, after the customer says yes: confirmed true.",
+        {"type": "object", "properties": {
+            "people": {"type": "integer", "description": "Number of people"},
+            "day": {"type": "string", "description": "As the customer said it: today, tomorrow, Friday, or YYYY-MM-DD"},
+            "time": {"type": "string", "description": "For example 6 pm or 18:00"},
+            "name": {"type": "string", "description": "Name for the booking. Leave empty if the customer did not say it"},
+            "confirmed": {"type": "boolean", "description": "true only if the customer said yes to the booking details"}}},
+    ),
+    "recommend_product": (
+        "Suggest up to two products by budget or category. Not for allergen questions.",
+        {"type": "object", "properties": {
+            "category": {"type": "string", "enum": ["coffee", "cold drinks", "bakery", "lunch", "all"]},
+            "max_price": {"type": "number", "description": "Highest price allowed, only if the customer gave a budget. 'under 4 euros' means 3.99"}}},
+    ),
+    "check_weather": (
+        "Get the weather at the café now, and whether the terrace is a good idea.",
         {"type": "object", "properties": {"when": {"type": "string", "description": "Always: now"}}},
     ),
     "open_ticket": (
@@ -102,9 +137,12 @@ for name, y in (("Agent (Ollama)", -160), ("Agent (Gemini)", 160)):
     node(name, LC + "agent", 2, [520, y], {
         "promptType": "define", "text": "={{ $json.body.message }}",
         "options": {"systemMessage": SYSTEM, "maxIterations": 6, "returnIntermediateSteps": True}})
+    # An error, such as a reached free limit, goes to the app instead of stopping the workflow.
+    nodes[-1]["onError"] = "continueRegularOutput"
 node("Format reply", "n8n-nodes-base.code", 2, [900, 0], {"jsCode": """// Keep the reply and the exact tool inputs and outputs, so the app can show them.
-const { output, intermediateSteps = [] } = $input.first().json;
+const { output, intermediateSteps = [], error } = $input.first().json;
 return [{ json: {
+  error: error ? String(error.message || error) : undefined,
   reply: String(output || '').replace(/<think>[\\s\\S]*?<\\/think>/g, '').trim(),
   tool_calls: intermediateSteps.map((s) => ({
     tool: s.action.tool, input: s.action.toolInput, output: s.observation,
@@ -119,13 +157,29 @@ node("Gemini model", LC + "lmChatGoogleGemini", 1, [440, 420],
 node("Memory", LC + "memoryBufferWindow", 1.3, [580, 420], {
     "sessionIdType": "customKey", "sessionKey": "={{ $('Webhook').item.json.body.sessionId }}",
     "contextWindowLength": 6})
+# Every new ticket, order and booking also arrives here, so that n8n can alert the manager.
+node("Alert webhook", "n8n-nodes-base.webhook", 2, [0, 800],
+     {"httpMethod": "POST", "path": "luna-cafe-alert", "responseMode": "onReceived", "options": {}})
+nodes[-1]["webhookId"] = "luna-cafe-alert-webhook"
+node("Telegram alert", "n8n-nodes-base.telegram", 1.2, [220, 800], {
+    "chatId": "YOUR_CHAT_ID",
+    "text": "=Luna Café: {{ $json.body.reason }} {{ $json.body.id }}\n{{ String($json.body.summary).replace(/&/g, '&amp;').replace(/</g, '&lt;') }}",
+    "additionalFields": {"appendAttribution": False, "parse_mode": "HTML"}})
+# Off until you add your own bot: n8n does not publish an active step without its credential.
+nodes[-1]["disabled"] = True
 for i, (name, (description, schema)) in enumerate(TOOLS.items()):
-    needs_menu = "MENU" in code[name] or "findItem" in code[name]
-    js = (f"const MENU = {json.dumps(menu, ensure_ascii=False)};\n{code['shared']}" if needs_menu else "") + code[name]
+    js = code[name]
+    if "norm(" in js or "MENU" in js or "findItem" in js:
+        js = f"const MENU = {json.dumps(menu, ensure_ascii=False)};\n{code['shared']}{js}"
+    if name in ("quote_order", "place_order", "order_status", "book_table"):
+        js = code["store"] + js
+    if name in ("place_order", "book_table"):
+        js = code["clock"] + js
     node(name, LC + "toolCode", 1.3, [720 + 130 * i, 420], {
         "name": name, "description": description, "language": "javaScript", "jsCode": js.strip(),
         "specifyInputSchema": True, "schemaType": "manual", "inputSchema": json.dumps(schema, indent=2)})
 
+connect("Alert webhook", "Telegram alert")
 connect("Webhook", "Local model?")
 connect("Local model?", "Agent (Ollama)", output=0)
 connect("Local model?", "Agent (Gemini)", output=1)

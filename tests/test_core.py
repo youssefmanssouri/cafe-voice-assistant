@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from src.guardrails import check_allergens, check_grounding, check_input, check_output, check_prices, check_quote
+from src.guardrails import (check_allergens, check_claims, check_facts, check_grounding, check_input, check_output,
+                            check_prices)
 from src.rag import load_chunks, split_text
 from src.tts import clean_for_speech
 
@@ -64,11 +65,27 @@ def test_documents_are_loaded():
     assert {c.source for c in load_chunks()} == {"policies.md", "allergy_guide.md", "faq.md"}
 
 
-def run_tool(name, query):
-    js = next(n for n in WORKFLOW["nodes"] if n["name"] == name)["parameters"]["jsCode"]
-    script = f"const f = (query) => {{ {js}\n }}; console.log(f({json.dumps(query)}));"
+def run_tools(*steps, now="2026-12-23T10:00:00Z", weather=None):
+    """Run tools one after another with a fixed clock and a stand-in for n8n's storage.
+    Each step is (tool, input) or (tool, input, message number); the default is a new message each time."""
+    script = f"""
+const Real = Date, start = new Real('{now}').getTime(); let shift = 0;
+globalThis.Date = class extends Real {{ constructor(...a) {{ if (a.length) super(...a); else super(start + shift); }} static now() {{ return start + shift; }} }};
+const saved = {{}}, $getWorkflowStaticData = () => saved, $ = () => ({{ first: () => ({{ json: {{ body: {{ sessionId: 's1' }} }} }}) }});
+const helpers = {{ httpRequest: async () => {{ const w = {json.dumps(weather)}; if (!w) throw new Error('offline'); return {{ current: w }}; }} }};
+(async () => {{ const out = [];
+"""
+    for i, (name, query, *message) in enumerate(steps):
+        js = next(n for n in WORKFLOW["nodes"] if n["name"] == name)["parameters"]["jsCode"]
+        script += (f"{{ const $execution = {{ id: '{message[0] if message else i}' }};"
+                   f"out.push(await (async (query) => {{ {js}\n }})({json.dumps(query)})); shift += 60000; }}\n")
+    script += "console.log(JSON.stringify(out)); })();"
     out = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, encoding="utf-8", check=True)
-    return json.loads(out.stdout)
+    return [json.loads(o) for o in json.loads(out.stdout)]
+
+
+def run_tool(name, query):
+    return run_tools((name, query))[0]
 
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not installed")
@@ -117,9 +134,9 @@ def test_allergen_answers_come_from_data():
 
 def test_order_is_read_back_from_the_tool():
     out = run_tool("quote_order", {"items": [{"name": "Cappuccino", "quantity": 2}, {"name": "Croissant", "quantity": 1}]})
-    verdict = check_quote(call("quote_order", **out))
+    verdict = check_facts(call("quote_order", **out))
     assert verdict.reply == "That is 2 Cappuccino, 1 Butter Croissant. The total is 10.20 euros."
-    assert check_quote(call("quote_order", error="no items")).action == "allow"
+    assert check_facts(call("quote_order", error="no items")).action == "allow"
 
 
 def test_webhook_has_an_id():
@@ -152,3 +169,138 @@ def test_invented_total_makes_the_app_ask_for_the_price_tool(monkeypatch):
     monkeypatch.setattr(pipeline.tts, "synthesize", lambda *_: b"")
     turn = pipeline.answer("Add an orange juice. What is the new total?", "s1", "ollama", "voice")
     assert "14.20" in turn.reply and len(asked) == 2 and "quote_order" in asked[1]
+
+
+ORDER = {"items": [{"name": "Cappuccino", "quantity": 2}, {"name": "Croissant", "quantity": 1}]}
+
+
+@needs_node
+def test_order_needs_a_quote_and_a_yes_in_a_later_message():
+    assert "order_number" not in run_tools(("place_order", {}))[0]
+    same_message = run_tools(("quote_order", ORDER, 1), ("place_order", {"agreed": True}, 1))[1]
+    assert same_message["needs_confirmation"] and "10.20" in same_message["answer"]
+    _, placed, again, early = run_tools(("quote_order", ORDER), ("place_order", {}), ("place_order", {}), ("order_status", {"order_number": 101}))
+    assert placed["order_number"] == 101 and placed["total_eur"] == 10.2 and "15 minutes" in placed["answer"]
+    assert "order_number" not in again  # a second yes does not order twice
+    assert early["ready"] is False and "13 minutes" in early["answer"]
+    assert "can't find" in run_tool("order_status", {"order_number": 999})["answer"]
+
+
+@needs_node
+@pytest.mark.parametrize("now,expected", [
+    ("2026-12-23T20:00:00Z", "tomorrow at 7:45"), ("2026-12-23T04:00:00Z", "today at 7:45"), ("2026-12-25T17:55:00Z", "tomorrow at 9:15")])
+def test_order_when_closed(now, expected):
+    assert expected in run_tools(("quote_order", ORDER), ("place_order", {}), now=now)[1]["answer"]
+
+
+TABLE = {"people": 8, "day": "tomorrow", "time": "6 pm", "name": "Sara"}
+
+
+@needs_node
+def test_booking_needs_a_yes_in_a_later_message():
+    assert run_tool("book_table", {**TABLE, "confirmed": True})["booked"] is False
+    assert not run_tools(("book_table", TABLE, 1), ("book_table", {"confirmed": True}, 1))[1]["booked"]
+    ask, done = run_tools(("book_table", TABLE), ("book_table", {"confirmed": True}))
+    assert "8 on Thursday 24 December at 18:00, under the name Sara" in ask["answer"]
+    assert done["booked"] and done["booking_number"] == 101
+    changed = run_tools(("book_table", TABLE), ("book_table", {**TABLE, "people": 9, "confirmed": True}))[1]
+    assert changed["booked"] is False and "for 9" in changed["answer"]
+
+
+@needs_node
+def test_booking_details_can_come_one_by_one():
+    steps = run_tools(("book_table", {"people": 8}), ("book_table", {"day": "Friday", "time": "15:00"}), ("book_table", {"name": "Sara"}), ("book_table", {"confirmed": True}))
+    assert "which day" in steps[0]["answer"] and "the name" in steps[1]["answer"]
+    assert steps[3]["booked"] and steps[3]["date"] == "2026-12-25"
+
+
+@needs_node
+@pytest.mark.parametrize("change,expected", [
+    ({"people": 4}, "do not need"), ({"people": 20}, "ticket"), ({"time": "7 am"}, "from 7:30 to 18:00"),
+    ({"day": "Saturday"}, "from 9:00 to 16:00"), ({"day": "today", "time": "9 am"}, "passed"),
+    ({"day": "2027-06-01"}, "60 days"), ({"day": "blue"}, "which day"), ({"name": "Customer"}, "the name")])
+def test_booking_rules(change, expected):
+    assert expected in run_tool("book_table", {**TABLE, **change})["answer"]
+
+
+@needs_node
+def test_only_two_group_tables():
+    book = [("book_table", TABLE), ("book_table", {"confirmed": True})]
+    assert "taken" in run_tools(*book, *book, ("book_table", {**TABLE, "time": "17:00"}))[-1]["answer"]
+    assert "Shall I" in run_tools(*book, *book, ("book_table", {**TABLE, "time": "16:00"}))[-1]["answer"]
+
+
+@needs_node
+def test_recommendation_and_weather():
+    assert run_tool("recommend_product", {"category": "cold drinks", "max_price": 3.5})["products"] == ["Iced Tea"]
+    assert "Brownie" not in str(run_tool("recommend_product", {"category": "bakery"}))
+    sun = run_tools(("check_weather", {}), weather={"temperature_2m": 21.4, "precipitation": 0, "wind_speed_10m": 8})[0]
+    rain = run_tools(("check_weather", {}), weather={"temperature_2m": 21, "precipitation": 1, "wind_speed_10m": 8})[0]
+    assert sun["terrace"] and not rain["terrace"] and "raining" in rain["answer"]
+    assert "can't check" in run_tool("check_weather", {})["answer"]
+
+
+@pytest.mark.parametrize("reply,action", [
+    ("Your table is booked for tomorrow.", "unknown"), ("I have placed your order.", "unknown"),
+    ("Tables can be reserved for groups of 6 to 14 people.", "allow"), ("Shall I book it?", "allow")])
+def test_false_booking_claims(reply, action):
+    assert check_claims(reply).action == action
+
+
+def test_last_tool_answer_is_read_aloud():
+    calls = call("quote_order", quote_answer="Price.") + call("place_order", answer="Shall I place this order?")
+    assert check_facts(calls).reply == "Shall I place this order?"
+
+
+def test_alert_failure_does_not_lose_the_ticket(tmp_path, monkeypatch):
+    import requests
+    from src import tickets
+    monkeypatch.setattr(tickets, "FILE", tmp_path / "tickets.json")
+
+    def down(*_, **__):
+        raise requests.ConnectionError
+
+    monkeypatch.setattr(tickets.requests, "post", down)
+    assert tickets.save("order", "2 x Cappuccino", "ORDER-101") == "ORDER-101"
+    assert tickets.load()[0]["id"] == "ORDER-101"
+
+
+def test_telegram_alert_is_off_by_default():
+    node = next(n for n in WORKFLOW["nodes"] if n["name"] == "Telegram alert")
+    assert node["disabled"] and node["parameters"]["chatId"] == "YOUR_CHAT_ID"
+
+
+@pytest.mark.parametrize("error,expected", [("[429 Too Many Requests] quota", "free limit"), ("bad key", "model failed")])
+def test_model_errors_are_explained(monkeypatch, error, expected):
+    from src import brain
+    monkeypatch.setattr(brain, "_post", lambda *_: {"reply": "", "tool_calls": [], "error": error})
+    with pytest.raises(brain.BrainError, match=expected):
+        brain.ask("Hello", "", "s1")
+
+
+@needs_node
+def test_same_order_priced_again_needs_only_one_yes():
+    same = run_tools(("quote_order", ORDER, 1), ("quote_order", ORDER, 2), ("place_order", {}, 2))[2]
+    assert same["order_number"] == 101
+    bigger = {"items": ORDER["items"] + [{"name": "Orange Juice", "quantity": 1}]}
+    changed = run_tools(("quote_order", ORDER, 1), ("quote_order", bigger, 2), ("place_order", {}, 2))[2]
+    assert changed["needs_confirmation"]
+
+
+def test_requests_to_n8n_never_overlap(monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from src import brain
+    active, most = [], []
+
+    def slow(*_):
+        active.append(1)
+        most.append(len(active))
+        time.sleep(0.05)
+        active.pop()
+        return {"reply": "ok"}
+
+    monkeypatch.setattr(brain, "_send", slow)
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(lambda i: brain.ask("Hi", "", str(i)), range(3)))
+    assert max(most) == 1

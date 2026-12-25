@@ -1,9 +1,11 @@
-"""Staff inbox: a small JSON file with every case that needs a person."""
+"""Staff inbox: a small JSON file with every ticket, order and booking."""
 import json
 import secrets
 from datetime import datetime
 
-from .config import ROOT
+import requests
+
+from .config import N8N_WEBHOOK_TOKEN, N8N_WEBHOOK_URL, ROOT
 
 FILE = ROOT / "tickets.json"
 
@@ -17,4 +19,14 @@ def save(reason: str, summary: str, ticket_id: str = "") -> str:
     ticket = {"id": ticket_id, "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
               "reason": reason, "summary": summary}
     FILE.write_text(json.dumps([ticket, *load()], indent=2, ensure_ascii=False), encoding="utf-8")
+    alert(ticket)
     return ticket_id
+
+
+def alert(ticket: dict):
+    """Tell n8n, which can send the manager a Telegram message. The inbox works without it."""
+    try:
+        requests.post(f"{N8N_WEBHOOK_URL}-alert", json=ticket, timeout=3,
+                      headers={"X-Luna-Token": N8N_WEBHOOK_TOKEN})
+    except requests.RequestException:
+        pass

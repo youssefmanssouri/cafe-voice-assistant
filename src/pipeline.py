@@ -8,8 +8,8 @@ from . import brain, guardrails, rag, stt, tts
 
 # Prices already checked in each conversation, so that "what was my total?" can be answered.
 checked_prices: dict[str, set[float]] = {}
-USE_PRICE_TOOL = (" (Call quote_order with the complete order, including the earlier items, "
-                  "before you answer. Do not calculate yourself.)")
+USE_TOOLS = (" (Call the right tool before you answer: quote_order with the complete order, including the earlier "
+             "items, for a price; place_order or book_table to order or book. Do not answer without a tool.)")
 
 
 @dataclass
@@ -52,24 +52,27 @@ def answer(question: str, session_id: str, provider: str, voice: str, stt_second
         context = rag.format_context(turn.sources)
         checked = checked_prices.setdefault(session_id, set())
 
-        def price_verdict():
+        def evidence_verdict():
+            claims = guardrails.check_claims(turn.reply)
+            if claims.action != "allow":
+                return claims
             outputs = " ".join(str(call["output"]) for call in turn.tool_calls)
             return guardrails.check_prices(turn.reply, f"{question} {context} {outputs}", checked)
 
         with timed(turn.timings, "LLM"):
             result = brain.ask(question, context, session_id, provider)
             turn.tool_calls, turn.reply = result.get("tool_calls", []), result["reply"]
-            if not turn.tool_calls and price_verdict().action != "allow":
+            if not turn.tool_calls and evidence_verdict().action != "allow":
                 # No tool ran, so asking again is safe.
-                result = brain.ask(question + USE_PRICE_TOOL, context, session_id, provider)
+                result = brain.ask(question + USE_TOOLS, context, session_id, provider)
                 turn.tool_calls, turn.reply = result.get("tool_calls", []), result["reply"]
         verdict = guardrails.check_output(turn.reply)
         if verdict.action == "allow":
             verdict = guardrails.check_allergens(question, turn.tool_calls)
         if verdict.action == "allow":
-            verdict = guardrails.check_quote(turn.tool_calls)
+            verdict = guardrails.check_facts(turn.tool_calls)
         if verdict.action == "allow":
-            verdict = price_verdict()
+            verdict = evidence_verdict()
         if verdict.action == "allow":
             verdict = guardrails.check_grounding(question, bool(turn.sources), bool(turn.tool_calls))
     if verdict.action != "allow":

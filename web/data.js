@@ -167,7 +167,7 @@ const DOCS = [
  {
   "source": "faq.md",
   "title": "Reservations",
-  "text": "Tables can be reserved for groups of 6 to 14 people. Smaller groups do not need a reservation. We hold a reserved table for 15 minutes."
+  "text": "Tables can be reserved for groups of 6 to 14 people. Smaller groups do not need a reservation. We have two group tables, and each booking lasts two hours. The last booking starts one hour before closing. We hold a reserved table for 15 minutes."
  },
  {
   "source": "faq.md",
@@ -308,6 +308,13 @@ const subtotal = money(lines.reduce((sum, l) => sum + l.line_total, 0));
 const rule = [...MENU.discounts].sort((a, b) => b.min_subtotal - a.min_subtotal).find((d) => subtotal >= d.min_subtotal);
 const percent = rule ? rule.percent : 0;
 const total = money(subtotal * (1 - percent / 100));
+// place_order can only order what was priced here.
+if (typeof remember === 'function') {
+  // The same order priced again keeps its first message number, so one yes is enough.
+  const key = (l) => l.map((x) => `${x.quantity} ${x.name}`).sort().join();
+  const old = pending('quotes');
+  remember('quotes', { lines, total, ...(old && key(old.lines) === key(lines) ? { run: old.run } : {}) });
+}
 return JSON.stringify({
   lines, subtotal_eur: subtotal, discount_percent: percent, total_eur: total,
   // Read aloud as it is, so the customer hears the quantities that were really used.
