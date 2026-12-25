@@ -115,7 +115,7 @@ node("Respond", "n8n-nodes-base.respondToWebhook", 1.1, [1120, 0],
 node("Ollama model", LC + "lmChatOllama", 1, [300, 420],
      {"model": "qwen2.5:3b", "options": {"temperature": 0.2, "numCtx": 4096}})
 node("Gemini model", LC + "lmChatGoogleGemini", 1, [440, 420],
-     {"modelName": "models/gemini-3.6-flash", "options": {"temperature": 0.2}})
+     {"modelName": "models/gemini-3.5-flash-lite", "options": {"temperature": 0.2}})
 node("Memory", LC + "memoryBufferWindow", 1.3, [580, 420], {
     "sessionIdType": "customKey", "sessionKey": "={{ $('Webhook').item.json.body.sessionId }}",
     "contextWindowLength": 6})
