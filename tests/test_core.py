@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.guardrails import check_allergens, check_grounding, check_input, check_output, check_quote
+from src.guardrails import check_allergens, check_grounding, check_input, check_output, check_prices, check_quote
 from src.rag import load_chunks, split_text
 from src.tts import clean_for_speech
 
@@ -129,3 +129,26 @@ def test_webhook_has_an_id():
 
 def test_workflow_has_no_credentials():
     assert all("credentials" not in n for n in WORKFLOW["nodes"])
+
+
+def test_invented_price_is_refused():
+    assert check_prices("The new total is 12.70 euros.", "Add an orange juice", {10.2}).action == "unknown"
+    assert check_prices("It costs €4.", '{"price": 4.0}', set()).action == "allow"
+    assert check_prices("Your total was 10.20 euros.", "What was my total?", {10.2}).action == "allow"
+    assert check_prices("We open at 7:30.", "", set()).action == "allow"
+
+
+def test_invented_total_makes_the_app_ask_for_the_price_tool(monkeypatch):
+    from src import pipeline
+    quote = {"tool": "quote_order", "input": {}, "output": json.dumps({"total": 14.2, "quote_answer": "The total is 14.20 euros."})}
+    asked = []
+
+    def fake_ask(message, *_):
+        asked.append(message)
+        return {"reply": "The total is 12.70 euros."} if len(asked) == 1 else {"reply": "14.20 euros", "tool_calls": [quote]}
+
+    monkeypatch.setattr(pipeline.brain, "ask", fake_ask)
+    monkeypatch.setattr(pipeline.rag, "knowledge_base", lambda: type("KB", (), {"search": lambda self, q: []})())
+    monkeypatch.setattr(pipeline.tts, "synthesize", lambda *_: b"")
+    turn = pipeline.answer("Add an orange juice. What is the new total?", "s1", "ollama", "voice")
+    assert "14.20" in turn.reply and len(asked) == 2 and "quote_order" in asked[1]

@@ -134,3 +134,24 @@ def check_quote(tool_calls: list) -> Verdict:
                 return Verdict("facts", "order read back from the price tool", answer)
             break
     return Verdict()
+
+
+NUMBER = r"\d+(?:[.,]\d{1,2})?"
+
+
+def _numbers(text: str) -> set[float]:
+    return {float(n.replace(",", ".")) for n in re.findall(NUMBER, text)}
+
+
+def prices_in(text: str) -> set[float]:
+    found = re.findall(rf"€\s*({NUMBER})|({NUMBER})\s*(?:€|euros?\b)", text.lower())
+    return {float((a or b).replace(",", ".")) for a, b in found}
+
+
+def check_prices(reply: str, evidence: str, checked: set[float]) -> Verdict:
+    """Every price must come from a tool, a document, the customer or an earlier checked reply.
+    In a test, the LLM added an orange juice in its head and gave a wrong total."""
+    if prices_in(reply) <= _numbers(evidence) | checked:
+        return Verdict()
+    return Verdict("unknown", "price without a source",
+        "I couldn't calculate that reliably. Please tell me your full order again, and I'll price it.")

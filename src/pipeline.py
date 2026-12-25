@@ -6,6 +6,12 @@ from dataclasses import dataclass, field
 from . import brain, guardrails, rag, stt, tts
 
 
+# Prices already checked in each conversation, so that "what was my total?" can be answered.
+checked_prices: dict[str, set[float]] = {}
+USE_PRICE_TOOL = (" (Call quote_order with the complete order, including the earlier items, "
+                  "before you answer. Do not calculate yourself.)")
+
+
 @dataclass
 class Turn:
     question: str
@@ -43,19 +49,33 @@ def answer(question: str, session_id: str, provider: str, voice: str, stt_second
     if verdict.action == "allow":
         with timed(turn.timings, "RAG"):
             turn.sources = rag.knowledge_base().search(question)
+        context = rag.format_context(turn.sources)
+        checked = checked_prices.setdefault(session_id, set())
+
+        def price_verdict():
+            outputs = " ".join(str(call["output"]) for call in turn.tool_calls)
+            return guardrails.check_prices(turn.reply, f"{question} {context} {outputs}", checked)
+
         with timed(turn.timings, "LLM"):
-            result = brain.ask(question, rag.format_context(turn.sources), session_id, provider)
-        turn.tool_calls = result.get("tool_calls", [])
-        turn.reply = result["reply"]
+            result = brain.ask(question, context, session_id, provider)
+            turn.tool_calls, turn.reply = result.get("tool_calls", []), result["reply"]
+            if not turn.tool_calls and price_verdict().action != "allow":
+                # No tool ran, so asking again is safe.
+                result = brain.ask(question + USE_PRICE_TOOL, context, session_id, provider)
+                turn.tool_calls, turn.reply = result.get("tool_calls", []), result["reply"]
         verdict = guardrails.check_output(turn.reply)
         if verdict.action == "allow":
             verdict = guardrails.check_allergens(question, turn.tool_calls)
         if verdict.action == "allow":
             verdict = guardrails.check_quote(turn.tool_calls)
         if verdict.action == "allow":
+            verdict = price_verdict()
+        if verdict.action == "allow":
             verdict = guardrails.check_grounding(question, bool(turn.sources), bool(turn.tool_calls))
     if verdict.action != "allow":
         turn.reply = verdict.reply
+    if verdict.action in ("allow", "facts"):
+        checked_prices.setdefault(session_id, set()).update(guardrails.prices_in(turn.reply))
     turn.verdict, turn.reason = verdict.action, verdict.reason
 
     with timed(turn.timings, "TTS"):

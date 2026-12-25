@@ -118,6 +118,7 @@ After changing the menu or the tools, run `python n8n/build_workflow.py` and `py
 
 - **Speed:** on a laptop without a GPU, the local model takes about 20 to 70 seconds when it uses a tool. Replies are not streamed.
 - **Testing:** conversations were tested with both models. Gemini (`gemini-3.5-flash-lite`) took about 5 to 20 seconds per answer, and Ollama on a CPU about a minute. Typed questions and synthetic voices were used, not a real microphone.
+- **Small local model:** in repeated order tests, Ollama sometimes missed an added item. The app refuses invented prices and always reads back the priced items, so the mistake can be heard. Gemini is more reliable.
 - **Privacy:** Whisper runs locally and recordings are not saved. Gemini sends text to Google, edge-tts sends replies to Microsoft, and the web preview's microphone may use the browser maker's speech service.
 - **Safety:** the input rules match English patterns, so a new wording can pass them. No tool can approve a refund.
 - **Security:** the n8n webhook has no password by default. Turn on Header Auth (`X-Luna-Token`) and set `N8N_WEBHOOK_TOKEN` before putting it online.
