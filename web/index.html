@@ -24,7 +24,7 @@
       <div class="cup-wrap"><svg id="cup" role="img" aria-label="Luna, a pixel art coffee cup" shape-rendering="crispEdges"></svg></div>
       <button id="mic" type="button" aria-describedby="state">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11"/><path d="M5 11v3h3v3h8v-3h3v-3M12 17v4M8 21h8"/></svg>
-        <strong>TALK</strong><span class="sr">to Luna</span>
+        <strong id="mic-word">TALK</strong><span class="sr">to Luna</span>
       </button>
       <div class="pitch">
         <h2 class="label">Say it. She answers.</h2>
@@ -32,7 +32,7 @@
         <a class="star" href="https://github.com/youssefmanssouri/cafe-voice-assistant" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.2 6.9 7.5.9-5.6 5.1 1.5 7.4L12 18.1l-6.6 3.7 1.5-7.4L1.3 9.3l7.5-.9z"/></svg> Star on GitHub <b class="stars" hidden></b></a>
       </div>
     </div>
-    <p id="state" role="status">Tap TALK and ask a question</p>
+    <p id="state" role="status">Tap TALK once, then just talk</p>
     <form id="form">
       <label class="sr" for="text">Type a question</label>
       <input id="text" type="text" autocomplete="off" maxlength="300" placeholder="Or type it here">
@@ -69,7 +69,7 @@
 </main>
 
 <footer>
-  <p>Luna Café is fictional, and so is its menu. When you use the microphone, your browser may send the audio to its speech service. The page loads its fonts from Google Fonts and its star count from GitHub.</p>
+  <p>Luna Café is fictional, and so is its menu. After you tap TALK, the microphone stays on between questions until you tap STOP, say "stop", leave the tab or stay quiet. Your browser may send the audio to its speech service. The page loads its fonts from Google Fonts and its star count from GitHub.</p>
   <p>Real allergy? Always ask a real person.</p>
 </footer>
 

@@ -29,7 +29,7 @@ function setState(state, label) {
   $('mic').dataset.state = state;
   $('state').textContent = label;
   $('chat-state').textContent = label;
-  $('dock-mic').textContent = state === 'idle' ? 'TALK' : 'STOP';
+  $('dock-mic').textContent = $('mic-word').textContent = state === 'idle' ? 'TALK' : 'STOP';
   drawCup(state);
 }
 function updateHud() {
@@ -39,7 +39,7 @@ function updateHud() {
   $('hud-order').textContent = `€${(quote.total_eur || 0).toFixed(2)}`;
   $('hud-open').textContent = JSON.parse(TOOLS.check_opening_hours({})).open_now ? 'OPEN' : 'CLOSED';
 }
-const idle = () => setState('idle', Recognition ? 'Tap TALK and ask a question' : 'This browser has no speech recognition, so please type');
+const idle = () => setState('idle', Recognition ? 'Tap TALK once, then just talk' : 'This browser has no speech recognition, so please type');
 
 function element(tag, className, text) {
   const e = document.createElement(tag);
@@ -48,19 +48,106 @@ function element(tag, className, text) {
   return e;
 }
 
+// One tap starts a conversation: listen, answer, listen again, until the visitor stops it.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SENTENCE_END = 1300; // this much silence (ms) after a word ends the question
+const NO_WORDS = 9000; // give up on one round of listening
+const QUIET_ROUNDS = 3; // then the microphone turns itself off
+let live = false;
+let quiet = 0;
+let utterance = null; // kept here because Safari can lose an utterance that nothing refers to
+let timer = 0;
+let speechTimer = 0;
+
+function stopListening() {
+  clearTimeout(timer);
+  const old = recognition;
+  recognition = null;
+  if (old) { old.onresult = old.onerror = old.onend = null; try { old.abort(); } catch { /* already stopped */ } }
+}
+function stopSpeaking() {
+  clearInterval(speechTimer);
+  if (utterance) utterance.onend = utterance.onerror = null;
+  utterance = null;
+  if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+}
+function stopTalking(message) {
+  live = false;
+  stopListening();
+  stopSpeaking();
+  if (message) setState('idle', message); else idle();
+}
+// After an answer: listen again in a conversation, otherwise rest.
+function next() {
+  if (!live) return idle();
+  setState('listening', 'Listening. Just talk, or tap to stop');
+  clearTimeout(timer);
+  timer = setTimeout(listen, 350); // Luna must not hear the end of her own sentence
+}
+
+function listen() {
+  stopListening();
+  if (!live) return;
+  let heard = '', problem = '', done = false;
+  const mine = new Recognition();
+  recognition = mine;
+  mine.lang = 'en-US';
+  mine.interimResults = true;
+  const finish = () => {
+    if (done || recognition !== mine) return;
+    done = true;
+    stopListening();
+    if (problem === 'not-allowed') return stopTalking('Microphone blocked. Allow it in the browser, or type');
+    if (problem === 'service-not-allowed') return stopTalking('Speech is off. In Safari, turn on Dictation (and Siri) in the system settings');
+    if (problem === 'audio-capture') return stopTalking('No microphone found. Please type');
+    if (problem === 'network') return stopTalking('The speech service is not reachable. Please type');
+    if (/^(stop|stop listening|good ?bye|bye|that's all)[.!]?$/i.test(heard.trim())) return stopTalking('Bye! Tap TALK to start again');
+    if (heard.trim()) { quiet = 0; return ask(heard); }
+    quiet += 1;
+    if (quiet >= QUIET_ROUNDS) return stopTalking("I didn't hear you. Tap TALK to start again");
+    next();
+  };
+  // Safari does not always end by itself, so silence is timed here.
+  const endAfter = (ms) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { try { mine.stop(); } catch { /* already stopped */ } timer = setTimeout(finish, 700); }, ms);
+  };
+  mine.onresult = (e) => {
+    heard = [...e.results].map((r) => r[0].transcript).join(' ');
+    setState('listening', `“${heard.trim()}”`);
+    endAfter(SENTENCE_END);
+  };
+  mine.onerror = (e) => { problem = e.error; };
+  mine.onend = finish;
+  setState('listening', 'Listening. Just talk, or tap to stop');
+  endAfter(NO_WORDS);
+  try { mine.start(); } catch { stopTalking('Tap TALK to go on'); }
+}
+
 function speak(text) {
-  if (!$('voice').checked || !window.speechSynthesis) return idle();
-  speechSynthesis.cancel();
+  if (!$('voice').checked || !window.speechSynthesis) return next();
   const speech = new SpeechSynthesisUtterance(text);
+  utterance = speech;
   speech.lang = 'en-US';
-  speech.onend = speech.onerror = idle;
+  const end = () => { if (utterance === speech) { stopSpeaking(); next(); } };
+  speech.onend = speech.onerror = end;
   setState('speaking', 'Speaking. Tap to stop');
-  speechSynthesis.speak(speech);
+  // Safari drops speech that starts in the same moment as a cancel.
+  setTimeout(() => {
+    if (utterance !== speech) return;
+    speechSynthesis.speak(speech);
+    // Some browsers forget to report the end, so check it as well.
+    let silent = 0;
+    clearInterval(speechTimer);
+    speechTimer = setInterval(() => { silent = speechSynthesis.speaking || speechSynthesis.pending ? 0 : silent + 1; if (silent >= 4) end(); }, 500);
+  }, 60);
 }
 
 function ask(question) {
   question = question.trim();
-  if (!question) return idle();
+  if (!question) return next();
+  stopListening();
+  stopSpeaking();
   const result = answer(question, memory);
   const card = element('article', result.status, '');
   card.append(element('p', 'question', question), element('p', 'reply', result.reply));
@@ -80,25 +167,21 @@ function ask(question) {
   speak(result.reply);
 }
 
-const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 $('mic').onclick = () => {
-  if ($('mic').dataset.state === 'speaking') { speechSynthesis.cancel(); return idle(); }
-  if (!Recognition) return $('text').focus();
-  if (recognition) return recognition.stop();
-  let heard = '', problem = '';
-  recognition = new Recognition();
-  recognition.lang = 'en-US';
-  recognition.onresult = (e) => { heard = e.results[0][0].transcript; };
-  recognition.onerror = (e) => {
-    problem = e.error === 'not-allowed' ? 'Microphone blocked. Allow it in the browser, or type' : "I didn't hear you. Tap to try again";
-  };
-  recognition.onend = () => { recognition = null; if (heard) ask(heard); else setState('idle', problem || "I didn't hear you. Tap to try again"); };
-  setState('listening', 'Listening');
-  recognition.start();
+  if ($('mic').dataset.state !== 'idle') return stopTalking();
+  if (!Recognition) { idle(); return $('text').focus(); }
+  live = true;
+  quiet = 0;
+  // Safari allows speech later only if some speech started with a tap.
+  if (window.speechSynthesis) { const hello = new SpeechSynthesisUtterance(' '); hello.volume = 0; speechSynthesis.speak(hello); }
+  listen();
 };
+// Never keep the microphone on in a tab nobody is looking at.
+document.addEventListener('visibilitychange', () => { if (document.hidden && live) stopTalking(); });
+window.addEventListener('pagehide', () => stopTalking());
 $('dock-mic').onclick = () => $('mic').click();
 $('form').onsubmit = (e) => { e.preventDefault(); ask($('text').value); $('text').value = ''; };
-$('reset').onclick = () => { memory = { order: [] }; asked = 0; updateHud(); $('log').replaceChildren(); window.speechSynthesis?.cancel(); idle(); };
+$('reset').onclick = () => { memory = { order: [] }; asked = 0; updateHud(); $('log').replaceChildren(); stopTalking(); };
 for (const text of EXAMPLES) {
   const button = element('button', '', text);
   button.type = 'button';

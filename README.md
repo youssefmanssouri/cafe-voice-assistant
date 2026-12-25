@@ -20,6 +20,8 @@ Luna Café and all its data are fictional.
 |---|---|---|
 | Where it runs | [Vercel](https://voiceassistant.youssefmanssouri.site), in your browser | Your computer |
 | Speech | The browser's own speech tools | Whisper and edge-tts |
+| Talking | Hands-free: tap TALK once, then just talk | One recording per question |
+| Browsers | Chrome, Edge and Safari (Safari needs Dictation turned on). In others, type | Any modern browser |
 | Understanding | Simple rules, **no language model** | Gemini or Ollama, through n8n |
 | Knowledge | Word matching in the café documents | Semantic search (RAG) |
 | Tools | 6: menu, prices, allergens, hours, tickets | 11: the same, plus orders, bookings, suggestions and weather |
